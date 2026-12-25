@@ -1,0 +1,8 @@
+{
+  "name": "SiteLedger — DPR & DLR Field Intelligence",
+  "description": "Construction Daily Progress Report (DPR) and Daily Labor Report (DLR) fast PDF & photo OCR scanner, real-time productivity analytics, and Excel ledger sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

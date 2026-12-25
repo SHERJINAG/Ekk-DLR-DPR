@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "ReportEntry": {
+      "title": "DPR & DLR Report Entry",
+      "description": "Text-only Daily Progress Report (DPR) or Daily Labor Report (DLR) entry extracted via OCR, PDF scan, Excel import, or manual log. Images and PDFs are never stored.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportType": { "type": "string", "enum": ["DPR", "DLR"] },
+        "reportDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "inTime": { "type": "string", "maxLength": 16 },
+        "outTime": { "type": "string", "maxLength": 16 },
+        "building": {
+          "type": "string",
+          "enum": ["A01", "A02", "A04", "A11", "A13", "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09"]
+        },
+        "workPackage": { "type": "string", "maxLength": 140 },
+        "subcontractor": { "type": "string", "maxLength": 120 },
+        "trade": { "type": "string", "maxLength": 80 },
+        "plannedWorkers": { "type": "integer" },
+        "actualWorkers": { "type": "integer" },
+        "plannedOutput": { "type": "number" },
+        "actualOutput": { "type": "number" },
+        "yesterdayOutput": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "productivityPct": { "type": "number" },
+        "yesterdayProductivityPct": { "type": "number" },
+        "delayDays": { "type": "integer" },
+        "delayReason": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["On Track", "At Risk", "Delayed", "Struggling"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "rawOcrText": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "reportType",
+        "reportDate",
+        "inTime",
+        "outTime",
+        "building",
+        "workPackage",
+        "subcontractor",
+        "trade",
+        "plannedWorkers",
+        "actualWorkers",
+        "plannedOutput",
+        "actualOutput",
+        "yesterdayOutput",
+        "unit",
+        "productivityPct",
+        "yesterdayProductivityPct",
+        "delayDays",
+        "delayReason",
+        "status",
+        "notes",
+        "rawOcrText",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DrawingMeta": {
+      "title": "CAD & PDF Drawing Metadata",
+      "description": "Text-only metadata for Structural and Architectural drawings organized by building. Raw drawing files stay in local browser IndexedDB and are never stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drawingNumber": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 160 },
+        "discipline": { "type": "string", "enum": ["Structural", "Architectural"] },
+        "building": {
+          "type": "string",
+          "enum": ["A01", "A02", "A04", "A11", "A13", "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09"]
+        },
+        "revision": { "type": "string", "maxLength": 24 },
+        "sheetScale": { "type": "string", "maxLength": 24 },
+        "format": { "type": "string", "enum": ["dxf", "dwg", "pdf", "image"] },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "sizeBytes": { "type": "integer" },
+        "extractedNotes": { "type": "string", "maxLength": 4000 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "drawingNumber",
+        "title",
+        "discipline",
+        "building",
+        "revision",
+        "sheetScale",
+        "format",
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "extractedNotes",
+        "uploadedAt"
+      ]
+    },
+    "ProgressPhotoMeta": {
+      "title": "Progress Photo Pair Metadata",
+      "description": "Text-only before/after construction photo metadata linked to DPR dates and floor levels. Raw uploaded photo binaries stay in local browser IndexedDB.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "building": {
+          "type": "string",
+          "enum": ["A01", "A02", "A04", "A11", "A13", "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09"]
+        },
+        "floorLevel": { "type": "string", "maxLength": 48 },
+        "zone": { "type": "string", "maxLength": 80 },
+        "trade": { "type": "string", "maxLength": 64 },
+        "subcontractor": { "type": "string", "maxLength": 120 },
+        "workPackage": { "type": "string", "maxLength": 140 },
+        "beforeDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "afterDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "linkedReportId": { "type": "string", "maxLength": 128 },
+        "beforeCaption": { "type": "string", "maxLength": 600 },
+        "afterCaption": { "type": "string", "maxLength": 600 },
+        "completionPct": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "building",
+        "floorLevel",
+        "zone",
+        "trade",
+        "subcontractor",
+        "workPackage",
+        "beforeDate",
+        "afterDate",
+        "linkedReportId",
+        "beforeCaption",
+        "afterCaption",
+        "completionPct",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SnagItem": {
+      "title": "Handover Snag & Punch List Item",
+      "description": "Room/corridor (C01-C09) and building snag handover item with contractor sign-off status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "snagCode": { "type": "string", "maxLength": 32 },
+        "building": {
+          "type": "string",
+          "enum": ["A01", "A02", "A04", "A11", "A13", "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09"]
+        },
+        "floorLevel": { "type": "string", "maxLength": 48 },
+        "location": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Finishes", "MEP", "Doors", "Grano", "Facade", "Civil"] },
+        "severity": { "type": "string", "enum": ["Critical", "Major", "Minor"] },
+        "status": { "type": "string", "enum": ["Open", "Rectified", "Contractor Signed", "Client Closed"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "subcontractor": { "type": "string", "maxLength": 120 },
+        "targetDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "linkedDprDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "signedOffBy": { "type": "string", "maxLength": 120 },
+        "signedOffAt": { "type": "string", "maxLength": 32 },
+        "resolutionNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "snagCode",
+        "building",
+        "floorLevel",
+        "location",
+        "category",
+        "severity",
+        "status",
+        "title",
+        "description",
+        "subcontractor",
+        "targetDate",
+        "linkedDprDate",
+        "signedOffBy",
+        "signedOffAt",
+        "resolutionNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "Workspace User Profile & Role",
+      "description": "Stores the authenticated user's active SRS role, optional contractor or employee mapping, and assigned buildings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": {
+          "type": "string",
+          "enum": ["Employee", "Subcontractor", "Site Engineer", "Foreman", "HR", "IT Employee", "Planning", "QC Engineer", "QS", "Billing Engineer", "Project Manager", "Management", "System Administrator"]
+        },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "contractorId": { "type": "string", "maxLength": 64 },
+        "employeeId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "displayName", "contractorId", "employeeId", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "Text-Only SRS Attendance & DLR Record",
+      "description": "Scalable per-record text-only storage for DLR allocations, employee GPS check-ins, early exits, labour/contractor masters, NMR rates, RAB bills, geofence, shifts, and audit logs. Raw live photos remain in local browser IndexedDB.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordType": {
+          "type": "string",
+          "enum": ["dlr", "employeeEvent", "earlyExit", "labour", "contractor", "nmrRate", "auditLog", "policy", "rabBill", "geofence", "shift", "designation", "engineer"]
+        },
+        "recordDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "building": { "type": "string", "maxLength": 8 },
+        "payloadJson": { "type": "string", "maxLength": 64000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "recordType", "recordDate", "building", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "ManagedUserAccount": {
+      "title": "Managed Portal User Account Backup",
+      "description": "Owner-scoped cloud backup of portal user accounts created by Super Admin or HR so accounts persist across server container restarts. Stores strictly salted scrypt password hashes and never plaintext passwords.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9._\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "loginId": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9._@\\-]{3,64}$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": ["Employee", "Subcontractor", "Site Engineer", "Foreman", "HR", "IT Employee", "Planning", "QC Engineer", "QS", "Billing Engineer", "Project Manager", "Management"]
+        },
+        "active": { "type": "boolean" },
+        "contractorId": { "type": "string", "maxLength": 64 },
+        "employeeId": { "type": "string", "maxLength": 64 },
+        "assignedBuildings": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 8 } },
+        "delegatedBuildings": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 8 } },
+        "passwordSalt": { "type": "string", "maxLength": 128, "pattern": "^[0-9a-fA-F]{16,128}$" },
+        "passwordHash": { "type": "string", "maxLength": 256, "pattern": "^[0-9a-fA-F]{64,256}$" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 80 },
+        "syncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "loginId",
+        "displayName",
+        "role",
+        "active",
+        "contractorId",
+        "employeeId",
+        "assignedBuildings",
+        "delegatedBuildings",
+        "passwordSalt",
+        "passwordHash",
+        "createdAt",
+        "updatedAt",
+        "createdBy",
+        "syncedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportEntry" },
+      "description": "Text-only DPR and DLR extracted records for buildings A01, A02, A04, A11, A13 and corridors C01-C09."
+    },
+    "/drawings/{drawingId}": {
+      "schema": { "$ref": "#/entities/DrawingMeta" },
+      "description": "Text-only CAD/PDF drawing register metadata (Structural / Architectural, building-wise)."
+    },
+    "/progressPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ProgressPhotoMeta" },
+      "description": "Text-only before/after photo progress metadata linked to DPR dates and floor levels."
+    },
+    "/snags/{snagId}": {
+      "schema": { "$ref": "#/entities/SnagItem" },
+      "description": "Handover snag and punch list records (C01-C09 finishes, MEP, doors) with contractor sign-off status."
+    },
+    "/userProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user role and scope profile."
+    },
+    "/attendanceRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Text-only attendance, DLR, early exit, labour/contractor master, NMR rate, and audit log records."
+    },
+    "/managedUsers/{userId}": {
+      "schema": { "$ref": "#/entities/ManagedUserAccount" },
+      "description": "Owner-scoped cloud backup of managed portal user accounts (salted scrypt hashes only) for reliable persistence across container restarts."
+    }
+  }
+}

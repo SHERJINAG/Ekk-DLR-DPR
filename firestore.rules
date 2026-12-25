@@ -1,0 +1,433 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAllowedBuilding(building) {
+      return building in [
+        'A01', 'A02', 'A04', 'A11', 'A13',
+        'C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09'
+      ];
+    }
+
+    function isValidReportEntry(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'reportType', 'reportDate', 'inTime', 'outTime', 'building', 'workPackage',
+          'subcontractor', 'trade', 'plannedWorkers', 'actualWorkers',
+          'plannedOutput', 'actualOutput', 'yesterdayOutput', 'unit',
+          'productivityPct', 'yesterdayProductivityPct', 'delayDays', 'delayReason',
+          'status', 'notes', 'rawOcrText', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'reportType', 'reportDate', 'inTime', 'outTime', 'building', 'workPackage',
+          'subcontractor', 'trade', 'plannedWorkers', 'actualWorkers',
+          'plannedOutput', 'actualOutput', 'yesterdayOutput', 'unit',
+          'productivityPct', 'yesterdayProductivityPct', 'delayDays', 'delayReason',
+          'status', 'notes', 'rawOcrText', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.reportType in ['DPR', 'DLR']
+        && data.reportDate is string && data.reportDate.size() == 10 && data.reportDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.inTime is string && data.inTime.size() <= 16
+        && data.outTime is string && data.outTime.size() <= 16
+        && data.building is string && isAllowedBuilding(data.building)
+        && data.workPackage is string && data.workPackage.size() >= 1 && data.workPackage.size() <= 140
+        && data.subcontractor is string && data.subcontractor.size() >= 1 && data.subcontractor.size() <= 120
+        && data.trade is string && data.trade.size() >= 1 && data.trade.size() <= 80
+        && data.plannedWorkers is int && data.plannedWorkers >= 0 && data.plannedWorkers <= 10000
+        && data.actualWorkers is int && data.actualWorkers >= 0 && data.actualWorkers <= 10000
+        && data.plannedOutput is number && data.plannedOutput >= 0 && data.plannedOutput <= 1000000
+        && data.actualOutput is number && data.actualOutput >= 0 && data.actualOutput <= 1000000
+        && data.yesterdayOutput is number && data.yesterdayOutput >= 0 && data.yesterdayOutput <= 1000000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32
+        && data.productivityPct is number && data.productivityPct >= 0 && data.productivityPct <= 500
+        && data.yesterdayProductivityPct is number && data.yesterdayProductivityPct >= 0 && data.yesterdayProductivityPct <= 500
+        && data.delayDays is int && data.delayDays >= 0 && data.delayDays <= 3650
+        && data.delayReason is string && data.delayReason.size() <= 400
+        && data.status in ['On Track', 'At Risk', 'Delayed', 'Struggling']
+        && data.notes is string && data.notes.size() <= 1500
+        && data.rawOcrText is string && data.rawOcrText.size() <= 8000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDrawingMeta(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'drawingNumber', 'title', 'discipline', 'building',
+          'revision', 'sheetScale', 'format', 'fileName', 'mimeType', 'sizeBytes',
+          'extractedNotes', 'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'drawingNumber', 'title', 'discipline', 'building',
+          'revision', 'sheetScale', 'format', 'fileName', 'mimeType', 'sizeBytes',
+          'extractedNotes', 'uploadedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.drawingNumber is string && data.drawingNumber.size() >= 1 && data.drawingNumber.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.discipline in ['Structural', 'Architectural']
+        && data.building is string && isAllowedBuilding(data.building)
+        && data.revision is string && data.revision.size() <= 24
+        && data.sheetScale is string && data.sheetScale.size() <= 24
+        && data.format in ['dxf', 'dwg', 'pdf', 'image']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.mimeType is string && data.mimeType.size() <= 100
+        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 100000000
+        && data.extractedNotes is string && data.extractedNotes.size() <= 4000
+        && data.uploadedAt is timestamp;
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn()
+        && isValidId(reportId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReportEntry(incoming(), reportId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReportEntry(incoming(), reportId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reportType', 'reportDate', 'inTime', 'outTime', 'building', 'workPackage', 'subcontractor',
+          'trade', 'plannedWorkers', 'actualWorkers', 'plannedOutput',
+          'actualOutput', 'yesterdayOutput', 'unit', 'productivityPct',
+          'yesterdayProductivityPct', 'delayDays', 'delayReason', 'status',
+          'notes', 'rawOcrText', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reportId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /drawings/{drawingId} {
+      allow get: if isSignedIn()
+        && isValidId(drawingId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(drawingId)
+        && isValidDrawingMeta(incoming(), drawingId)
+        && incoming().uploadedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(drawingId)
+        && isValidDrawingMeta(incoming(), drawingId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().uploadedAt == existing().uploadedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'drawingNumber', 'title', 'discipline', 'building', 'revision',
+          'sheetScale', 'extractedNotes'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(drawingId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    function isValidProgressPhotoMeta(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'building', 'floorLevel', 'zone',
+          'trade', 'subcontractor', 'workPackage', 'beforeDate', 'afterDate',
+          'linkedReportId', 'beforeCaption', 'afterCaption', 'completionPct',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'building', 'floorLevel', 'zone',
+          'trade', 'subcontractor', 'workPackage', 'beforeDate', 'afterDate',
+          'linkedReportId', 'beforeCaption', 'afterCaption', 'completionPct',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.building is string && isAllowedBuilding(data.building)
+        && data.floorLevel is string && data.floorLevel.size() >= 1 && data.floorLevel.size() <= 48
+        && data.zone is string && data.zone.size() <= 80
+        && data.trade is string && data.trade.size() >= 1 && data.trade.size() <= 64
+        && data.subcontractor is string && data.subcontractor.size() >= 1 && data.subcontractor.size() <= 120
+        && data.workPackage is string && data.workPackage.size() <= 140
+        && data.beforeDate is string && data.beforeDate.size() == 10 && data.beforeDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.afterDate is string && data.afterDate.size() == 10 && data.afterDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.linkedReportId is string && data.linkedReportId.size() <= 128
+        && data.beforeCaption is string && data.beforeCaption.size() <= 600
+        && data.afterCaption is string && data.afterCaption.size() <= 600
+        && data.completionPct is int && data.completionPct >= 0 && data.completionPct <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSnagItem(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'snagCode', 'building', 'floorLevel', 'location',
+          'category', 'severity', 'status', 'title', 'description',
+          'subcontractor', 'targetDate', 'linkedDprDate', 'signedOffBy',
+          'signedOffAt', 'resolutionNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'snagCode', 'building', 'floorLevel', 'location',
+          'category', 'severity', 'status', 'title', 'description',
+          'subcontractor', 'targetDate', 'linkedDprDate', 'signedOffBy',
+          'signedOffAt', 'resolutionNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.snagCode is string && data.snagCode.size() >= 1 && data.snagCode.size() <= 32
+        && data.building is string && isAllowedBuilding(data.building)
+        && data.floorLevel is string && data.floorLevel.size() >= 1 && data.floorLevel.size() <= 48
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 120
+        && data.category in ['Finishes', 'MEP', 'Doors', 'Grano', 'Facade', 'Civil']
+        && data.severity in ['Critical', 'Major', 'Minor']
+        && data.status in ['Open', 'Rectified', 'Contractor Signed', 'Client Closed']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1000
+        && data.subcontractor is string && data.subcontractor.size() >= 1 && data.subcontractor.size() <= 120
+        && data.targetDate is string && data.targetDate.size() == 10 && data.targetDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.linkedDprDate is string && data.linkedDprDate.size() == 10 && data.linkedDprDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.signedOffBy is string && data.signedOffBy.size() <= 120
+        && data.signedOffAt is string && data.signedOffAt.size() <= 32
+        && data.resolutionNotes is string && data.resolutionNotes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /progressPhotos/{photoId} {
+      allow get: if isSignedIn()
+        && isValidId(photoId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(photoId)
+        && isValidProgressPhotoMeta(incoming(), photoId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(photoId)
+        && isValidProgressPhotoMeta(incoming(), photoId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'building', 'floorLevel', 'zone', 'trade', 'subcontractor',
+          'workPackage', 'beforeDate', 'afterDate', 'linkedReportId',
+          'beforeCaption', 'afterCaption', 'completionPct', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(photoId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /snags/{snagId} {
+      allow get: if isSignedIn()
+        && isValidId(snagId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(snagId)
+        && isValidSnagItem(incoming(), snagId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(snagId)
+        && isValidSnagItem(incoming(), snagId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'snagCode', 'building', 'floorLevel', 'location', 'category',
+          'severity', 'status', 'title', 'description', 'subcontractor',
+          'targetDate', 'linkedDprDate', 'signedOffBy', 'signedOffAt',
+          'resolutionNotes', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(snagId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, docId) {
+      return data.keys().hasAll(['uid', 'role', 'displayName', 'contractorId', 'employeeId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'displayName', 'contractorId', 'employeeId', 'updatedAt'])
+        && data.uid is string && data.uid == docId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.role in [
+          'Employee', 'Subcontractor', 'Site Engineer', 'Foreman', 'HR', 'IT Employee', 'Planning',
+          'QC Engineer', 'QS', 'Billing Engineer', 'Project Manager', 'Management', 'System Administrator'
+        ]
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.contractorId is string && data.contractorId.size() <= 64
+        && data.employeeId is string && data.employeeId.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'recordType', 'recordDate', 'building', 'payloadJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'recordType', 'recordDate', 'building', 'payloadJson', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.recordType in [
+          'dlr', 'employeeEvent', 'earlyExit', 'labour', 'contractor', 'nmrRate',
+          'auditLog', 'policy', 'rabBill', 'geofence', 'shift', 'designation', 'engineer'
+        ]
+        && data.recordDate is string && data.recordDate.size() == 10 && data.recordDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.building is string && (data.building == '' || isAllowedBuilding(data.building))
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 64000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /userProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && existing().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'displayName', 'contractorId', 'employeeId', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /attendanceRecords/{recordId} {
+      allow get: if isSignedIn()
+        && isValidId(recordId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create, update: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidAttendanceRecord(incoming(), recordId)
+        && incoming().ownerId == request.auth.uid;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(recordId)
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    function isValidManagedUserAccount(data, docId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'loginId', 'displayName', 'role', 'active',
+          'contractorId', 'employeeId', 'assignedBuildings', 'delegatedBuildings',
+          'passwordSalt', 'passwordHash', 'createdAt', 'updatedAt', 'createdBy', 'syncedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'loginId', 'displayName', 'role', 'active',
+          'contractorId', 'employeeId', 'assignedBuildings', 'delegatedBuildings',
+          'passwordSalt', 'passwordHash', 'createdAt', 'updatedAt', 'createdBy', 'syncedAt'
+        ])
+        && data.id is string && data.id == docId && data.id != 'env_super_admin'
+        && data.id.size() >= 3 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.loginId is string && data.loginId.size() >= 3 && data.loginId.size() <= 64
+        && data.loginId.matches('^[a-z0-9._@\\-]{3,64}$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in [
+          'Employee', 'Subcontractor', 'Site Engineer', 'Foreman', 'HR', 'IT Employee', 'Planning',
+          'QC Engineer', 'QS', 'Billing Engineer', 'Project Manager', 'Management'
+        ]
+        && data.active is bool
+        && data.contractorId is string && data.contractorId.size() <= 64
+        && data.employeeId is string && data.employeeId.size() <= 64
+        && data.assignedBuildings is list && data.assignedBuildings.size() <= 20
+        && data.delegatedBuildings is list && data.delegatedBuildings.size() <= 20
+        && data.passwordSalt is string && data.passwordSalt.matches('^[0-9a-fA-F]{16,128}$')
+        && data.passwordHash is string && data.passwordHash.matches('^[0-9a-fA-F]{64,256}$')
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && data.createdBy is string && data.createdBy.size() <= 80
+        && data.syncedAt is timestamp;
+    }
+
+    match /managedUsers/{userId} {
+      allow get: if isVerifiedUser()
+        && userId.size() >= 3 && userId.size() <= 128
+        && userId.matches('^[a-zA-Z0-9._\\-]+$')
+        && resource.data.ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidManagedUserAccount(incoming(), userId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().syncedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidManagedUserAccount(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().syncedAt == request.time;
+
+      allow delete: if isVerifiedUser()
+        && userId.size() >= 3 && userId.size() <= 128
+        && userId.matches('^[a-zA-Z0-9._\\-]+$')
+        && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}
